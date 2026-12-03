@@ -32,12 +32,17 @@ def load_nanping(data):
 
 def history_for(series, dates, length):
     """Index only the L days ending the day before each target, even for live inference."""
-    latest = dates - DAY
-    positions = series.index.get_indexer(latest)
-    if (positions < length - 1).any():
-        raise ValueError("Insufficient contiguous history before the forecast")
-    offsets = np.arange(1 - length, 1)
-    return series.to_numpy()[positions[:, None] + offsets]
+    if series.index.has_duplicates:
+        raise ValueError("Duplicate observation dates in forecast history")
+    columns = []
+    for lag in range(length, 0, -1):
+        needed = dates - lag * DAY
+        positions = series.index.get_indexer(needed)
+        missing = positions < 0
+        if missing.any():
+            raise ValueError(f"Missing daily observation for {needed[missing][0].date()}")
+        columns.append(positions)
+    return series.to_numpy()[np.column_stack(columns)]
 
 
 def cycle_loss(params, history, target, output_phase, history_phase, period):
@@ -71,6 +76,7 @@ class CycleLinear:
         return output, history
 
     def fit(self, past):
+        past = past.sort_index()
         dates = past.index[self.length:]
         if not len(dates):
             raise ValueError("Training series shorter than context length")
@@ -111,8 +117,8 @@ class CycleLinear:
 
 def forecast_fold(series, length, period, first, last):
     dates = pd.date_range(first, last)
-    model = CycleLinear(length, period).fit(series.loc[:dates[0] - DAY])
-    return model.predict(series.loc[:dates[-1] - DAY], dates)
+    model = CycleLinear(length, period).fit(series.loc[series.index < dates[0]])
+    return model.predict(series.loc[series.index < dates[-1]], dates)
 
 
 def benchmark(flow):

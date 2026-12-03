@@ -37,8 +37,8 @@ def load_v4():
 V4 = load_v4()
 
 
-def stable_v4(data, start, stop, artifacts=None):
-    """Return the daily V4 predictions, preserving the original period fit and forecast dates.
+def component_forecasts(data, start, stop, artifacts=None, *, include=()):
+    """Return active or explicitly requested branches and their frozen ensemble.
 
     artifacts is the V4 results directory containing frozen.json; branch files live
     in its sibling directories. Each request reads its lock and checks all signatures.
@@ -57,7 +57,7 @@ def stable_v4(data, start, stop, artifacts=None):
     dates = pd.date_range(start, stop, name="target_date")
     pieces = {}
     for key, folder in zip(V4.KEYS, V4.SOURCE_DIRS, strict=True):
-        if weights[key] == 0:
+        if weights[key] == 0 and key not in include:
             continue
         args = (Path(data), model_root/folder, start, stop)
         if key == "prior":
@@ -69,8 +69,15 @@ def stable_v4(data, start, stop, artifacts=None):
         if not values.index.equals(dates) or not np.isfinite(values).all():
             raise ValueError(f"Incomplete predictions from {key}")
         pieces[key] = values
-    active = pd.DataFrame(pieces, index=dates)
-    return (active @ weights.loc[active.columns]).rename("prediction")
+    forecasts = pd.DataFrame(pieces, index=dates)
+    active_weights = weights[weights > 0]
+    forecasts["prediction"] = forecasts[active_weights.index] @ active_weights
+    return forecasts
+
+
+def stable_v4(data, start, stop, artifacts=None):
+    """Return the frozen ensemble series, preserving the original period fit and forecast dates."""
+    return component_forecasts(data, start, stop, artifacts)["prediction"]
 
 
 def benchmark(data, artifacts, repeats):

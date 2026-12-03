@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from fast_point import DATA, V4, V4_DIR, stable_v4
+from fast_point import DATA, V4, V4_DIR, component_forecasts, stable_v4
 
 
 METHODS = {"model-1": "prior", "model-2": "local", "ensemble": "prediction"}
@@ -35,6 +35,13 @@ def predict(method, data, work, start, stop):
     return result.rename_axis("target_date").rename(method)
 
 
+def predict_all(data, work, start, stop):
+    """Compute both coursework regressors and the frozen ensemble in one pass."""
+    columns = list(METHODS.values())
+    forecasts = component_forecasts(data, start, stop, work / "results", include=("prior", "local"))
+    return forecasts[columns].set_axis(list(METHODS), axis="columns")
+
+
 def benchmark(data, work, methods):
     """Recompute the common-date scores without selecting new parameters."""
     raw = pd.read_csv(data / "glofas_daily_discharge.csv",
@@ -52,7 +59,8 @@ def benchmark(data, work, methods):
     np.testing.assert_allclose(development.target, flow.loc[development.index], rtol=0, atol=1e-8)
     dev = development[[METHODS[m] for m in methods]].rename(columns={METHODS[m]: m for m in methods})
     validation, test = (
-        pd.concat([predict(method, data, work, *period) for method in methods], axis=1)
+        predict_all(data, work, *period)[list(methods)] if set(methods) == set(METHODS)
+        else pd.concat([predict(method, data, work, *period) for method in methods], axis=1)
         for period in (VALIDATION, TEST)
     )
     groups = [

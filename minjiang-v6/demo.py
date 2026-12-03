@@ -9,7 +9,7 @@ from threadpoolctl import threadpool_limits
 
 from fast_point import DATA, ROOT, V4_DIR
 from interval_experiment import approved_method, bounds
-from methods import TEST, predict
+from methods import TEST, predict_all
 from uncertainty import WINDOW
 
 
@@ -38,8 +38,7 @@ def demonstrate(day, reveal=False):
     calibration = approved_method(ROOT / "interval_experiment")
     history = previous_forecasts(day)
     print(f"南平次日日均流量　目标日 {day.date()}　输入截至 {history.index[-1].date()}", flush=True)
-    values = {method: float(predict(method, DATA, V4_DIR, TEST[0], day).iloc[-1])
-              for method in ("model-1", "model-2", "ensemble")}
+    values = predict_all(DATA, V4_DIR, TEST[0], day).iloc[-1]
     point = values["ensemble"]
     np.testing.assert_allclose(point, .5 * (values["model-1"] + values["model-2"]), atol=1e-7, rtol=0)
     # 即使在历史日期演示，也先遮住当天标签；只有 --reveal 才在预测之后读取真值。
