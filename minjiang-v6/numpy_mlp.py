@@ -22,7 +22,7 @@ class NumpyMLP:
             self.biases.append(np.zeros(outputs))
 
     def forward(self, x):
-        # Keep each activation for the backward pass. Only hidden layers use ReLU.
+        # 保存各层激活供反向传播使用。输出层保留正负号，因为要预测的流量增量可能为负。
         activations = [x]
         for weight, bias in zip(self.weights[:-1], self.biases[:-1], strict=True):
             activations.append(np.maximum(0, activations[-1] @ weight + bias))
@@ -37,8 +37,8 @@ class NumpyMLP:
         delta = 2 * errors / len(x)
         grad_w, grad_b = [], []
         for i in reversed(range(len(self.weights))):
-            # delta is d(loss)/d(preactivation). Backpropagate through each affine map
-            # and the preceding ReLU. Biases do not receive the L2 penalty.
+            # delta 是损失对本层线性输出的导数。乘上输入激活得到权重梯度；
+            # 向前一层传递时，用 ReLU 的正值掩码截断未激活单元的梯度。
             grad_w.append(activations[i].T @ delta + self.weight_decay * self.weights[i])
             grad_b.append(delta.sum(axis=0))
             if i:

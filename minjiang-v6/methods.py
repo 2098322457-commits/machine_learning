@@ -22,7 +22,8 @@ def predict(method, data, work, start, stop):
         # 岭回归使用已知的上下游流量与降雨；误差校正只看过去已揭晓的预报误差。
         result = V4.prior.predict(data, work / "prior_results", start, stop)["prior"]
     elif method == "model-2":
-        # 全局岭回归先预测涨落，再用相似历史日校正残差。
+        # candidate.predict_options 先用全局岭回归估计标准化涨落，再找训练期内状态最接近的
+        # 450 天，对这些天的残差做按距离加权的局部回归。两个拟合环节都只使用起报前的标签。
         result = V4.candidate.locked_predict(data, work / "candidate_results", start, stop)
     elif method == "ensemble":
         # 复用第四版锁定的组合权重：前两种方法各占一半，自回归候选权重为零。

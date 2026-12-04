@@ -32,6 +32,7 @@ def load_nanping(data):
 
 def history_for(series, dates, length):
     """Index only the L days ending the day before each target, even for live inference."""
+    # 每一行对应一个目标日 T。按日历抓取 T-L 至 T-1；少一天就报错，不能用下一行补位。
     if series.index.has_duplicates:
         raise ValueError("Duplicate observation dates in forecast history")
     columns = []
@@ -48,7 +49,7 @@ def history_for(series, dates, length):
 def cycle_loss(params, history, target, output_phase, history_phase, period):
     length = history.shape[1]
     weights, bias, cycle = params[:length], params[length], params[length + 1:]
-    # Remove the learned cycle at each input phase, then restore it at the target phase.
+    # 周期表和线性权重一起训练。先扣除每个历史日的周期值，预测剩余量，再加回目标日的周期值。
     residual_history = history - cycle[history_phase]
     error = residual_history @ weights + bias + cycle[output_phase] - target
     loss = np.mean(error**2) + SHRINKAGE * np.mean(cycle**2)

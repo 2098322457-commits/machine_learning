@@ -72,6 +72,8 @@ def fit_predict(train, truth, forecast, alpha, strength):
     system = x.T @ x + alpha * np.eye(x.shape[1])
     upstream = np.flatnonzero(cols.str.startswith("up_change_"))
     z = x[:, upstream]
+    # 每个训练日只对「上游变化项的合计贡献」施加额外惩罚。分歧越大，贡献越大时付出的代价越高。
+    # strength=0 时这一块增量为零，便得到相同输入和岭系数下的消融基线。
     system[np.ix_(upstream, upstream)] += strength * (z.T @ (train.disagreement.to_numpy()[:, None] * z))
     w = np.linalg.solve(system, x.T @ (target - target.mean()))
     delta = target.mean() + scaler.transform(forecast[cols]) @ w

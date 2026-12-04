@@ -21,13 +21,15 @@ def compare_period(data, start, stop):
     features, labels = load_group(data, stop)
     np.testing.assert_allclose(labels.loc[dates], truth, rtol=0, atol=1e-8)
 
-    # Use the settings selected in the published development folds for each model.
+    # 固定各自开发期选出的参数。此处只按目标期重新拟合训练权重，验证和历史测试都不再选参。
     cycle = forecast_fold(flow.nanping, length=7, period=7, first=start, last=stop)
     tributary = fold(design(flow), flow.nanping, start, stop, alpha=30., strength=.1)
     network = predict_fold(features, labels, "mlp-shallow", 24, start, stop)
     original = predict_all(data, V4_DIR, start, stop)
     local = original["model-2"]
 
+    # 先对齐目标日期、逐日取两路预测的等权平均，再对整段预测评分；
+    # 两个 RMSE 的算术平均不能代表融合后的误差。
     forecasts = {
         "CycleNet/Linear": cycle,
         "tributary_penalty": tributary,
