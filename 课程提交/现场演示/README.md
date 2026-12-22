@@ -1,31 +1,20 @@
-# 模型四现场演示
+# 次日流量预报 · Windows 离线演示
 
-把[模型4-现场演示.exe](模型4-现场演示.exe)下载到 Windows 电脑上双击打开。现场运行使用 Windows 的 .NET Framework 4.x，无需安装 Python 或下载数据。
+[下载南平流量预报.exe](南平流量预报.exe?raw=true) 后双击运行。只需这一个文件，使用 Windows 的 .NET Framework 4.x，无需联网或安装 Python。
 
-1. 到汇报演示页时切换到程序，按 **F11** 全屏。界面显示目标日 **2022-01-01** 和输入截止日 **2021-12-31**。
-2. 点击 **生成预报**。程序用课前拟合的全局岭回归与 450 个相似历史日的局部回归参数计算流量。现场显示全局估计 **119.255 m³/s**、局部修正 **+5.349 m³/s** 和最终点预测 **124.60 m³/s**。
-3. 点击 **揭晓标签**。程序显示 GloFAS 模拟标签 **127.23 m³/s**，绝对误差 **2.63 m³/s**。按 **Esc** 退出全屏，点击 **重置**可再次演示。
+## 课堂操作
 
-这次增加了两步揭晓界面、预测构成、全屏与重置。程序内嵌一个已准备好的目标日特征行和拟合后的系数，点击时执行两次回归并恢复单位。历史标签单独用于揭晓和计算误差。EXE 只演示所选日期。其他历史日期可用[模型运行入口](../../5组-code/readme.md)。
+1. 按 **F11** 全屏。默认目标日为 2022 年 1 月 1 日，先看截至前一天的主要输入。
+2. 按一次**空格**生成预报，按数字 **1–4** 切换南平模型。模型四预报为 124.60 m³/s。
+3. 再按一次**空格**揭晓当天的 GloFAS 模拟值 127.23 m³/s，模型四的绝对误差为 2.63 m³/s。
+4. 按 **D** 切换到美国新泽西州特伦顿站，可查看在当地重新训练的模型一和模型三。按 **S** 查看两地实验总览。
 
-## 复建
+可切换 2022 年 1 月 1 日至 2023 年 12 月 31 日的任意一天。切换站点或日期会清空本次结果。按 **C** 查看当日对比，按 **R** 重置。
 
-先按[代码说明](../../5组-code/readme.md)准备 Python 3.12、依赖和输入数据。在仓库根目录执行以下 PowerShell 命令。导出脚本会先核对演示计算与 Python 模型预测是否一致。
+## 数据与计算
 
-```powershell
-$python = (Resolve-Path '.\5组-code\.venv\Scripts\python.exe').Path
-$data = (Resolve-Path '.\5组-code\data').Path
-$source = (Resolve-Path '.\课程提交\现场演示\源码').Path
-$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
-Push-Location -LiteralPath $source
-try {
-    & $python -X utf8 export_case.py --data $data
-    if ($LASTEXITCODE -ne 0) { throw '模型参数导出失败' }
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:模型4-现场演示.exe Demo.cs DemoCase.cs
-    if ($LASTEXITCODE -ne 0) { throw '演示程序编译失败' }
-} finally {
-    Pop-Location
-}
-```
+程序内置拟合参数、预处理后的演示输入和用于揭晓的历史流量。生成预报时在本机计算。南平数据来自 GloFAS 和 Open-Meteo，特伦顿数据来自 [USGS 01463500](https://waterdata.usgs.gov/monitoring-location/USGS-01463500/)。每个站点的测试期均为 730 天。
 
-新编译的 EXE 位于 `源码` 目录。运行 `模型4-现场演示.exe --self-test 验证结果` 可检查预报、揭晓、重置及全屏，并生成两张截图和文本结果。
+[四个模型的 Python 实现与复算命令](../../5组-code/readme.md) · [南平指标](../../5组-code/指标/南平.csv) · [特伦顿指标](../../5组-code/指标/特拉华河.csv)
+
+本目录的 [源码](源码) 仅用于查看模型四的单日演算示例。运行上方的双站点程序无需这些文件。
